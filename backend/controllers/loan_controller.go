@@ -36,13 +36,22 @@ func (c *LoanController) Create(ctx *gin.Context) {
 }
 
 func (c *LoanController) Return(ctx *gin.Context) {
+    // Extraer ID de la URL
+    id, err := strconv.ParseUint(ctx.Param("id"), 10, 32)
+    if err != nil {
+        ctx.JSON(http.StatusBadRequest, gin.H{"error": "ID de préstamo inválido"})
+        return
+    }
+
+    // Leer el cuerpo (solo return_date)
     var data dto.ReturnLoanDTO
     if err := ctx.ShouldBindJSON(&data); err != nil {
         ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
         return
     }
 
-    loan, err := c.service.ReturnLoan(data.LoanID, data.ReturnDate)
+    // Llamar al servicio con el ID de la URL y la fecha (opcional)
+    loan, err := c.service.ReturnLoan(uint(id), data.ReturnDate)
     if err != nil {
         ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
         return

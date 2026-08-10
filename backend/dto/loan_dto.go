@@ -8,6 +8,5 @@ type CreateLoanDTO struct {
 }
 
 type ReturnLoanDTO struct {
-	LoanID uint `json:"loan_id" binding:"required"`
 	ReturnDate *time.Time `json:"return_date,omitempty"` // formato RFC3339
 }

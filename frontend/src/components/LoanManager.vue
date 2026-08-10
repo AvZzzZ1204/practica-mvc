@@ -5,7 +5,9 @@
       <label>Email del socio: 
         <input v-model="memberEmail" type="email" placeholder="ejemplo@correo.com"/>
       </label>
-      <button @click="loadLoans">Cargar</button>
+      <button @click="loadLoans(true)" :disabled="isLoading">
+        {{ isLoading ? 'Cargando...' : 'Cargar' }}
+      </button>
     </div>
 
     <div class="grid" v-if="loans.length > 0">
@@ -61,6 +63,7 @@ export default {
     return {
       memberEmail: '',
       loans: [],
+      isLoading: false,
       newLoan: { isbn: null, email: null },
       returnLoanId: null,
       useCustomDate: false,
@@ -68,7 +71,7 @@ export default {
     }
   },
   mounted() {
-    this.loadLoans()
+    this.loadLoans(false)
   },
   computed: {
     currentDateTime() {
@@ -81,28 +84,39 @@ export default {
       if (!dateStr) return ''
       return new Date(dateStr).toLocaleDateString('es-ES')
     },
-    async loadLoans() {
+    async loadLoans(showAlert = true) {
       const email = this.memberEmail.trim()
       if (!email) {
-        alert('Por favor, ingresa un email')
+        if (showAlert) {  // ← condición agregada
+          alert('Por favor, ingresa un email')
+        }
         return
       }
-      // Validación básica
+      // Validación básica (también condicional)
       if (!email.includes('@') || !email.includes('.')) {
-        alert('El email no tiene un formato válido')
+        if (showAlert) {  // ← condición agregada
+          alert('El email no tiene un formato válido')
+        }
         return
       }
+      this.isLoading = true
       try {
         const res = await api.getActiveLoansByEmail(email)
         this.loans = res.data
       } catch (err) {
         this.loans = []
         if (err.response && err.response.status === 404) {
-          alert('No se encontró un socio con ese email')
+          if (showAlert) {
+            alert('No se encontró un socio con ese email')
+          }
         } else {
           console.error('Error cargando préstamos:', err.message)
-          alert('Error al cargar los préstamos')
+          if (showAlert) {
+            alert('Error al cargar los préstamos')
+          }
         }
+      } finally {
+        this.isLoading = false
       }
     },
     async createLoan() {
@@ -116,14 +130,13 @@ export default {
     },
     async returnLoan() {
       try {
-        let payload = {}
+        // Construir payload solo con return_date (si aplica)
+        const payload = {}
         
-        // Si se usa fecha personalizada y está definida
         if (this.useCustomDate && this.customReturnDate) {
           const date = new Date(this.customReturnDate)
           const now = new Date()
           
-          // Validar que no sea futura
           if (date > now) {
             alert('No se puede seleccionar una fecha futura')
             return
@@ -132,6 +145,7 @@ export default {
           payload.return_date = date.toISOString()
         }
         
+        // Enviar la petición: el ID va en la URL, el payload solo tiene return_date
         await api.returnLoan(this.returnLoanId, payload)
         
         // Resetear campos
@@ -142,9 +156,10 @@ export default {
         // Recargar datos
         await this.loadLoans()
       } catch (err) {
-        alert('Error al devolver: ' + err.message)
+        console.error('Error al devolver:', err)
+        alert('Error al devolver: ' + (err.response?.data?.error || err.message))
       }
-    },
+    }
   },
 }
 </script>
